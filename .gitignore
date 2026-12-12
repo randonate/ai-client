@@ -1,0 +1,44 @@
+# ==================== 密钥 / 隐私（绝对不要提交）====================
+# 保险箱里是所有用户的 API Key 和密码哈希（DPAPI 加密，但绝不能上公网）
+*.vault
+auth_config.vault
+my_profile.json
+*.env
+.env
+.env.*
+
+# 如果哪天把配置文件挪进项目目录，靠这条兜底
+**/MyAIProfile/
+
+# ==================== Python ====================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.venv/
+venv/
+env/
+
+# ==================== 编辑器 / 系统 ====================
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ==================== 日志 / 临时文件 ====================
+*.log
+*.tmp
+*.bak
+*~
+._*
+
+# ==================== 备份目录（本地留档，不上传）====================
+test1_backup_*/
+*_backup_*/

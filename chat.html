@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <link rel="icon" href="data:,">
+    <title>AI 助手</title>
+    <script src="vendor/marked.min.js"></script>
+    <script src="vendor/purify.min.js"></script>
+    <style>
+        :root {
+            --theme: #0078d4;
+            --theme-dark: #0060a8;
+            --theme-rgb: 0, 120, 212;
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+        
+        body {
+            background-color: #1e1e1e;
+            color: white;
+            font-family: "Microsoft YaHei", sans-serif;
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        .sidebar {
+            width: 240px;
+            background-color: #0f0f0f;
+            padding: 70px 20px 20px;
+            flex-shrink: 0;
+            overflow: hidden;
+            white-space: nowrap;
+            transition: width .3s ease, padding .3s ease;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .sidebar.collapsed {
+            width: 0;
+            padding-left: 0;
+            padding-right: 0;
+        }
+        
+        /* 侧边栏底部：当前用户 + 点开后的操作菜单 */
+        .sidebar-footer {
+            margin-top: auto;
+            padding-top: 12px;
+            border-top: 1px solid #2b2b2b;
+            flex-shrink: 0;
+        }
+        
+        #current-user {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            color: #ddd;
+            font-size: 14px;
+            transition: background .2s;
+        }
+        
+        #current-user:hover {
+            background-color: #2b2b2b;
+            color: #fff;
+        }
+        
+        #current-user img {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            object-fit: cover;
+            flex-shrink: 0;
+            background: #1e1e1e;
+        }
+        
+        #current-user .name {
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
+        #user-menu {
+            display: none;
+            margin-top: 6px;
+        }
+        
+        #user-menu.show {
+            display: block;
+        }
+        
+        #user-menu button {
+            display: block;
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 5px;
+            background: none;
+            border: none;
+            border-radius: 5px;
+            color: #ccc;
+            font-size: 14px;
+            text-align: left;
+            cursor: pointer;
+        }
+        
+        #user-menu button:hover {
+            background-color: #2b2b2b;
+            color: #fff;
+        }
+        
+        #user-menu button.danger {
+            color: #f66;
+        }
+        
+        #user-menu button.danger:hover {
+            background-color: #c0392b;
+            color: #fff;
+        }
+        
+        .sidebar>button {
+            background: none;
+            border: none;
+            color: #ccc;
+            font-size: 15px;
+            text-align: left;
+            width: 100%;
+            padding: 10px;
+            cursor: pointer;
+            border-radius: 5px;
+            margin-bottom: 5px;
+        }
+        
+        .sidebar>button:hover {
+            background-color: #2b2b2b;
+            color: white;
+        }
+        
+        #session-list {
+            margin: 8px 0 14px 0;
+            max-height: 40vh;
+            overflow-y: auto;
+            flex-shrink: 0;
+            white-space: normal;
+        }
+        
+        #session-list::-webkit-scrollbar {
+            display: none;
+        }
+        
+        #session-list .session-item {
+            display: block;
+            width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            font-size: 14px;
+            color: #aaa;
+            position: relative;
+            padding: 10px 30px 10px 10px;
+            text-align: left;
+            background: none;
+            border: none;
+            cursor: pointer;
+            border-radius: 5px;
+            margin-bottom: 5px;
+        }
+        
+        #session-list .session-item:hover,
+        #session-list .session-item.active {
+            background-color: #2b2b2b;
+            color: #fff;
+            font-weight: 500;
+        }
+
+        /* 双击改名时的内联输入框 */
+        .session-rename {
+            width: 100%;
+            padding: 2px 4px;
+            background: #1a1a1a;
+            border: 1px solid var(--theme);
+            border-radius: 4px;
+            color: #fff;
+            font-size: 14px;
+            font-family: inherit;
+            outline: none;
+            box-sizing: border-box;
+        }
+        
+        .del-session-btn {
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            font-size: 11px;
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #888;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity .15s;
+        }
+        
+        .session-item:hover .del-session-btn {
+            opacity: 1;
+        }
+        
+        .del-session-btn:hover {
+            background: #c0392b;
+            color: #fff;
+        }
+        
+        .toggle-btn {
+            position: fixed;
+            top: 15px;
+            left: 15px;
+            width: 40px;
+            height: 40px;
+            background: #2b2b2b;
+            color: #ccc;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 18px;
+            z-index: 900;
+            transition: background .2s;
+        }
+        
+        .toggle-btn:hover {
+            background: #3a3a3a;
+            color: #fff;
+        }
+        
+        .main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
+            padding: 20px;
+            min-height: 0;
+            box-sizing: border-box;
+        }
+        
+        .main.welcome {
+            justify-content: center;
+        }
+        
+        .chat-box {
+            width: 100%;
+            max-width: 700px;
+            flex: 1 1 auto;
+            min-height: 0;
+            margin-bottom: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            padding: 10px;
+            scroll-behavior: smooth;
+            transition: margin .4s ease, padding .4s ease, opacity .4s ease;
+        }
+        
+        .chat-box::-webkit-scrollbar {
+            display: none;
+        }
+        
+        .main.welcome .chat-box {
+            flex: 0 1 0;
+            min-height: 0;
+            margin-bottom: 0;
+            padding-top: 0;
+            padding-bottom: 0;
+            opacity: 0;
+            pointer-events: none;
+            overflow: hidden;
+        }
+        
+        .message {
+            max-width: 80%;
+            padding: 12px 18px;
+            border-radius: 12px;
+            font-size: 15px;
+            line-height: 1.6;
+            word-wrap: break-word;
+            overflow-wrap: anywhere;
+            position: relative;
+        }
+        
+        .message.user {
+            align-self: flex-end;
+            background-color: var(--theme);
+            color: white;
+            border-bottom-right-radius: 2px;
+        }
+        
+        .message.ai {
+            align-self: flex-start;
+            background-color: #2b2b2b;
+            color: #eee;
+            border-bottom-left-radius: 2px;
+        }
+        
+        .message.ai table {
+            border-collapse: collapse;
+            width: 100%;
+            margin: 10px 0;
+            font-size: 14px;
+            display: block;
+            overflow-x: auto;
+        }
+        
+        .message.ai th,
+        .message.ai td {
+            border: 1px solid #444;
+            padding: 8px 12px;
+            text-align: left;
+            word-break: break-word;
+        }
+        
+        .message.ai th {
+            background-color: #1a1a1a;
+            color: #fff;
+            font-weight: bold;
+        }
+        
+        .message.ai ul,
+        .message.ai ol {
+            padding-left: 24px;
+            margin: 8px 0;
+        }
+        
+        .message.ai li {
+            margin-bottom: 4px;
+            overflow-wrap: anywhere;
+        }
+        
+        .message.ai strong {
+            color: #fff;
+            font-weight: 700;
+        }
+        
+        .message.ai h1,
+        .message.ai h2,
+        .message.ai h3 {
+            margin: 10px 0 6px 0;
+            font-weight: 600;
+            color: #fff;
+        }
+        
+        .message.ai code.inline-code {
+            background: #1a1a1a;
+            color: #ffb86c;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: Consolas, Monaco, monospace;
+            font-size: 13px;
+            word-break: break-all;
+        }
+        
+        .message.ai pre.code-block {
+            background: #1a1a1a;
+            padding: 12px 14px;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 8px 0;
+            border: 1px solid #333;
+        }
+        
+        .message.ai pre.code-block code {
+            font-family: Consolas, Monaco, monospace;
+            font-size: 13px;
+            color: #eee;
+            white-space: pre;
+        }
+        
+        .del-msg-btn {
+            position: absolute;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            background: #3a3a3a;
+            color: #ccc;
+            border: none;
+            cursor: pointer;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            opacity: 0;
+            transition: opacity .15s, background .15s, color .15s;
+            z-index: 10;
+        }
+        
+        .message.ai .del-msg-btn {
+            right: -34px;
+            top: 45px;
+        }
+        
+        .message.user .del-msg-btn {
+            left: -34px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+        
+        .message:hover .del-msg-btn {
+            opacity: 1;
+        }
+        
+        .del-msg-btn:hover {
+            background: #c0392b;
+            color: #fff;
+        }
+        
+        .logo {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 28px;
+            max-height: 220px;
+            opacity: 1;
+            overflow: hidden;
+            transition: max-height .4s ease, margin .4s ease, opacity .4s ease;
+        }
+        
+        .logo img {
+            height: 120px;
+            filter: drop-shadow(0 0 20px rgba(var(--theme-rgb), 0.35));
+        }
+        
+        .main:not(.welcome) .logo {
+            max-height: 0;
+            margin-bottom: 0;
+            opacity: 0;
+        }
+        
+        .input-area {
+            width: 100%;
+            max-width: 700px;
+            background-color: #2b2b2b;
+            padding: 15px 20px;
+            border-radius: 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid #333;
+        }
+        
+        .input-area textarea {
+            background: none;
+            border: none;
+            color: white;
+            font-size: 16px;
+            flex: 1;
+            outline: none;
+            resize: none;
+            max-height: 150px;
+            padding: 8px 0;
+            line-height: 1.5;
+            font-family: inherit;
+        }
+        /* 隐藏 Webkit 内核浏览器的滚动条 */
+        
+        .input-area textarea::-webkit-scrollbar {
+            display: none;
+        }
+        /* 兼容 Firefox 等浏览器 */
+        
+        .input-area textarea {
+            scrollbar-width: none;
+        }
+        
+        .input-area button {
+            background: var(--theme);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 38px;
+            height: 38px;
+            cursor: pointer;
+            font-size: 18px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: background 0.2s;
+        }
+        
+        .input-area button:hover {
+            background: var(--theme-dark);
+        }
+        
+        .input-area button.stopping {
+            background: #c0392b;
+        }
+        
+        .file-btn {
+            background: none !important;
+            color: #aaa !important;
+            font-size: 20px !important;
+            width: 38px !important;
+            height: 38px !important;
+            margin-right: 10px;
+        }
+        
+        .file-btn:hover {
+            background: #3a3a3a !important;
+            color: #fff !important;
+        }
+        
+        .file-btn.active {
+            color: #2ecc71 !important;
+        }
+        /* 拖拽遮罩层 */
+        
+        .drag-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(var(--theme-rgb), 0.2);
+            backdrop-filter: blur(4px);
+            border: 4px dashed var(--theme);
+            z-index: 9999;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            pointer-events: none;
+        }
+        
+        .drag-overlay.active {
+            display: flex;
+        }
+        
+        .drag-text {
+            font-size: 32px;
+            color: #fff;
+            font-weight: bold;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+        }
+        /* 文件卡片 */
+        
+        .file-card {
+            display: flex;
+            align-items: center;
+            background-color: #2a2a2a;
+            border: 1px solid #444;
+            border-radius: 12px;
+            padding: 12px 16px;
+            min-width: 220px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+            margin-bottom: 5px;
+            cursor: pointer;
+            transition: transform 0.2s, background 0.2s;
+        }
+        
+        .file-card:hover {
+            background-color: #383838;
+            transform: translateY(-2px);
+        }
+        
+        .file-icon {
+            font-size: 32px;
+            margin-right: 15px;
+            background: #1e1e1e;
+            width: 50px;
+            height: 50px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 8px;
+            border: 1px solid #333;
+        }
+        
+        .file-info {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+        }
+        
+        .file-name {
+            font-size: 15px;
+            font-weight: bold;
+            color: #fff;
+            max-width: 180px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
+        .file-meta {
+            font-size: 12px;
+            color: #888;
+            margin-top: 4px;
+            letter-spacing: 0.5px;
+        }
+        /* 预览弹窗 */
+        
+        .preview-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 10000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(3px);
+        }
+        
+        .preview-modal.hidden {
+            display: none;
+        }
+        /* 核心隐藏类 */
+        
+        .preview-content {
+            width: 80%;
+            max-width: 800px;
+            max-height: 80vh;
+            background: #1e1e1e;
+            border-radius: 12px;
+            border: 1px solid #444;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
+        }
+        
+        .preview-header {
+            padding: 15px 20px;
+            border-bottom: 1px solid #333;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .close-btn {
+            background: #c0392b;
+            color: #fff;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: 0.2s;
+        }
+        
+        .close-btn:hover {
+            background: #e74c3c;
+        }
+        
+        #preview-body {
+            padding: 20px;
+            margin: 0;
+            overflow-y: auto;
+            overflow-x: auto;
+            font-family: Consolas, Monaco, monospace;
+            font-size: 14px;
+            color: #a9b7c6;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- 加载期配置：外部脚本，由 CSP 的 script-src 'self' 直接放行，不需要 nonce。
+         ⚠️ 必须排在 chat.js 之前：chat.js 一上来就要取 window.CHAT_CONFIG。 -->
+    <script src="chat_config.js?v=1"></script>
+
+    <button id="toggle-sidebar" class="toggle-btn">☰</button>
+    <div class="sidebar">
+        <button id="new-chat-btn">➕ 新建会话</button>
+        <div id="session-list"></div>
+
+        <!-- 底部：当前用户，点一下展开「切换账户 / 删除账户」 -->
+        <div class="sidebar-footer">
+            <div id="current-user">
+                <img src="user_logo.png" alt="" id="user-logo">
+                <span class="name" id="current-user-name">加载中...</span>
+            </div>
+            <div id="user-menu">
+                <button id="config-profile-btn">⚙️ 配置长期信息</button>
+                <button id="switch-account-btn">🔄 切换账户</button>
+                <button id="delete-account-btn" class="danger">🗑️ 删除账户</button>
+            </div>
+        </div>
+    </div>
+    <div class="main welcome">
+        <div id="chat-box" class="chat-box"></div>
+        <div class="logo"><img id="brand-logo" src="" alt=""></div>
+        <div class="input-area">
+            <button id="file-upload-btn" class="file-btn" title="上传文本文件">📎</button>
+            <input type="file" id="file-input" accept=".txt,.json,.js,.py,.cpp,.md,.html,.css" style="display: none;">
+            <textarea id="user-input" placeholder="随时为您效劳..." rows="1"></textarea>
+            <button id="send-btn">↑</button>
+        </div>
+    </div>
+
+    <!-- 拖拽遮罩层 (初始隐藏) -->
+    <div id="drag-overlay" class="drag-overlay">
+        <div class="drag-text">📁 松手即可上传文件</div>
+    </div>
+
+    <!-- 预览弹窗 (初始必须带有 hidden 类) -->
+    <div id="preview-modal" class="preview-modal hidden">
+        <div class="preview-content">
+            <div class="preview-header">
+                <span id="preview-title" style="font-weight: bold; color: #fff;">filename.py</span>
+                <button id="close-preview" class="close-btn">✕ 关闭</button>
+            </div>
+            <pre id="preview-body"></pre>
+        </div>
+    </div>
+
+    <script src="chat_markdown.js?v=2"></script>
+    <script src="chat.js?v=673"></script>
+</body>
+
+</html>
+

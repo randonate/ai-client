@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <link rel="icon" href="data:,">
+    <title>AI 模型中心</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; height: 100vh; background-color: #000; color: #fff; font-family: "Microsoft YaHei", sans-serif; display: flex; justify-content: center; align-items: center; }
+        .portal-box { width: 480px; padding: 40px; background: #0f0f0f; border-radius: 16px; border: 1px solid #222; text-align: center; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8); }
+        h1 { margin: 0 0 25px; font-size: 26px; letter-spacing: 2px; }
+        h1 .ai { color: #0078d4; }
+
+        /* 品牌按钮 */
+        .model-toggle { display: flex; gap: 10px; justify-content: center; margin-bottom: 20px; }
+        .model-toggle label {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            min-width: 0;              /* 没有它，flex 子项不肯收缩，四个按钮会撑破容器 */
+            padding: 12px 8px;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 15px;
+            white-space: nowrap;
+            transition: all .18s;
+        }
+        .model-toggle label:hover { background: #222; border-color: #444; }
+        .model-toggle input { display: none; }
+        .model-toggle input:checked + span { color: #fff; font-weight: bold; }
+        .model-toggle label:has(input:checked) {
+            background: var(--pick, #0078d4);
+            border-color: var(--pick, #0078d4);
+            box-shadow: 0 0 12px rgba(0, 0, 0, .6);
+        }
+        .model-toggle .dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+
+        /* 账号下拉 */
+        .user-box { position: relative; margin-bottom: 12px; }
+        .user-toggle {
+            width: 100%;
+            padding: 12px 14px;
+            background: #1a1a1a;
+            border: 1px dashed #444;
+            border-radius: 10px;
+            color: #ddd;
+            font-size: 14px;
+            text-align: left;
+            cursor: pointer;
+            transition: all .18s;
+        }
+        .user-toggle:hover { border-color: #0078d4; color: #fff; }
+        .user-list {
+            display: none;
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            right: 0;
+            background: #161616;
+            border: 1px solid #333;
+            border-radius: 10px;
+            overflow: hidden;
+            z-index: 50;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, .9);
+        }
+        .user-list.show { display: block; }
+        .user-list .user-row {
+            padding: 11px 14px;
+            font-size: 14px;
+            color: #ccc;
+            text-align: left;
+            cursor: pointer;
+            border-bottom: 1px solid #222;
+        }
+        .user-list .user-row:last-child { border-bottom: none; }
+        .user-list .user-row:hover { background: #0078d4; color: #fff; }
+        .user-list .empty { padding: 11px 14px; font-size: 13px; color: #666; text-align: left; }
+
+        /* 输入框 */
+        input[type="text"], input[type="password"], select {
+            width: 100%;
+            padding: 12px 14px;
+            margin-bottom: 12px;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 10px;
+            color: #fff;
+            font-size: 14px;
+            font-family: inherit;
+            outline: none;
+            transition: border-color .18s;
+        }
+        input[type="text"]:focus, input[type="password"]:focus, select:focus { border-color: #0078d4; }
+        input::placeholder { color: #666; }
+        select { cursor: pointer; }
+        select option { background: #1a1a1a; color: #fff; }
+        #key-container { display: none; }
+
+        /* 密钥配置的可点击提示：默认收起，点开才显示 Key 输入框 */
+        .key-toggle {
+            display: inline-block;
+            margin: -4px 0 12px;
+            font-size: 13px;
+            color: #666;
+            cursor: pointer;
+            user-select: none;
+            transition: color .18s;
+        }
+        .key-toggle:hover { color: #0078d4; }
+        .key-toggle.open { color: #0078d4; }
+
+        /* 按钮 */
+        .enter-btn {
+            width: 100%;
+            padding: 14px;
+            margin-top: 8px;
+            background: #0078d4;
+            border: none;
+            border-radius: 10px;
+            color: #fff;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background .18s;
+        }
+        .enter-btn:hover { background: #0090ff; }
+        .enter-btn:disabled { background: #2a2a2a; color: #777; cursor: not-allowed; }
+
+        .link-row { margin-top: 16px; font-size: 13px; color: #777; }
+        .link-row a { color: #0078d4; text-decoration: none; }
+        .link-row a:hover { text-decoration: underline; }
+
+        .error-text { min-height: 18px; margin-top: 12px; font-size: 13px; color: #ff5c5c; }
+        .ok-text { color: #3ddc84; }
+    </style>
+</head>
+
+<body>
+    <div class="portal-box">
+        <h1><span class="ai">AI</span> 模型中心</h1>
+
+        <!-- 品牌（用 CSS 变量标色，没有品牌专用样式） -->
+        <div class="model-toggle" id="model-toggle">
+            <label style="--pick:#0078d4">
+                <input type="radio" name="brand" value="kimi" checked>
+                <span class="dot" style="color:#0078d4"></span><span>Kimi</span>
+            </label>
+            <label style="--pick:#4d6bfe">
+                <input type="radio" name="brand" value="deepseek">
+                <span class="dot" style="color:#4d6bfe"></span><span>DeepSeek</span>
+            </label>
+            <label style="--pick:#10b981">
+                <input type="radio" name="brand" value="glm">
+                <span class="dot" style="color:#10b981"></span><span>GLM</span>
+            </label>
+        </div>
+
+        <!-- 模型选择 -->
+        <select id="model-select"></select>
+
+        <!-- 已有账号：可折叠下拉 -->
+        <div class="user-box">
+            <button type="button" class="user-toggle" id="user-toggle">👤 选择已有账号</button>
+            <div class="user-list" id="user-list"></div>
+        </div>
+
+        <input type="text" id="username" placeholder="用户名（首次输入后自动记住）" autocomplete="username">
+        <input type="password" id="password" placeholder="密码" autocomplete="current-password">
+
+        <!-- 可点击的提示：默认收起，点开才显示 Key 输入框
+             ⚠️ 为什么要做成"可点击"而不是"直接显示"：
+                直接显示会让老用户（已存 key）看到一个可留空的空框，容易困惑；
+                完全隐藏又会让新用户点完登录才发现要补 Key，很意外。
+                做成可点开的提示，两头都照顾到：看一眼就知道可以配，不用就不点。 -->
+        <div class="key-toggle" id="key-toggle">＋ 配置该模型密钥</div>
+
+        <!-- 首次使用某品牌时才需要填密钥 -->
+        <div id="key-container">
+            <input type="password" id="apikey" placeholder="API Key（该品牌首次使用时需填写）" autocomplete="off">
+        </div>
+
+        <button class="enter-btn" id="enter-btn">验证并进入</button>
+
+        <div class="link-row">
+            <a href="profile.html" id="profile-link">⚙️ 配置长期档案</a>
+        </div>
+
+        <div id="error-msg" class="error-text"></div>
+    </div>
+
+    <!-- 外部脚本：由 CSP 的 script-src 'self' 直接放行，不需要 nonce。
+         这样做的好处是 HTML 和 CSP 不再需要「同一次请求」配套，
+         彻底消除浏览器缓存把两者拆开导致的错配问题。 -->
+    <script src="index.js?v=1"></script>
+</body>
+</html>
+

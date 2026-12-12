@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <link rel="icon" href="data:,">
+    <title>配置长期档案</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background-color: #000;
+            color: #fff;
+            font-family: "Microsoft YaHei", sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px 0;
+        }
+        
+        .portal-box {
+            width: 520px;
+            padding: 40px;
+            background: #0f0f0f;
+            border-radius: 16px;
+            border: 1px solid #222;
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8);
+        }
+        
+        h2 {
+            margin-top: 0;
+            margin-bottom: 10px;
+            font-size: 22px;
+            color: #eee;
+        }
+        
+        .subtitle {
+            color: #888;
+            font-size: 14px;
+            margin-bottom: 25px;
+        }
+        
+        .kv-row {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 10px;
+            align-items: center;
+        }
+        
+        .kv-row input {
+            flex: 1;
+            padding: 12px;
+            background: #1e1e1e;
+            border: 1px solid #333;
+            border-radius: 8px;
+            color: #fff;
+            font-size: 14px;
+            outline: none;
+            transition: border 0.2s;
+        }
+        
+        .kv-row input:focus {
+            border-color: #0078d4;
+        }
+        
+        .kv-row input[readonly] {
+            background: #111;
+            color: #888;
+            cursor: not-allowed;
+        }
+        
+        .del-row-btn {
+            background: #c0392b;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            width: 40px;
+            height: 42px;
+            cursor: pointer;
+            font-size: 18px;
+            transition: background 0.2s;
+        }
+        
+        .del-row-btn:hover {
+            background: #e74c3c;
+        }
+        
+        .add-btn {
+            width: 100%;
+            padding: 12px;
+            background: #2b2b2b;
+            color: #ccc;
+            border: 1px dashed #444;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+            margin-bottom: 20px;
+            transition: all 0.2s;
+        }
+        
+        .add-btn:hover {
+            background: #333;
+            color: #fff;
+            border-color: #0078d4;
+        }
+        
+        .enter-btn {
+            width: 100%;
+            padding: 14px;
+            background: #0078d4;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+        
+        .enter-btn:hover {
+            background: #0060a8;
+        }
+        
+        .back-btn {
+            width: 100%;
+            padding: 12px;
+            background: #1a1a1a;
+            color: #888;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        
+        .back-btn:hover {
+            background: #2b2b2b;
+            color: #ccc;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="portal-box">
+        <h2>⚙️ 配置用户长期信息</h2>
+        <div class="subtitle">当前用户：<span id="display-user" style="color:#0078d4; font-weight:bold;">加载中...</span></div>
+
+        <div id="form-container"></div>
+
+        <button class="add-btn" id="add-btn">＋ 添加自定义属性</button>
+        <button id="save-profile-btn" class="enter-btn">保存并返回</button>
+        <button id="back-home-btn" class="back-btn">直接返回主页</button>
+    </div>
+
+    <!-- 外部脚本：由 CSP 的 script-src 'self' 直接放行，不需要 nonce -->
+    <script src="profile.js?v=1"></script>
+</body>
+
+</html>
+
