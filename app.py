@@ -1148,9 +1148,21 @@ def _log_usage(usage, model_name, msg_count):
     prompt_tokens = _get('prompt_tokens') or 0
     completion_tokens = _get('completion_tokens') or 0
     total_tokens = _get('total_tokens') or 0
-    hit = _get('prompt_cache_hit_tokens') or 0
-    miss = _get('prompt_cache_miss_tokens')
 
+    # 缓存命中字段：两家叫法不一样（2026-12-12 修正）
+    #   DeepSeek：usage.prompt_cache_hit_tokens（顶层）
+    #   GLM     ：usage.prompt_tokens_details.cached_tokens（嵌套）
+    #   只读前者会让 GLM 永远显示命中 0，误判成「GLM 没缓存」。
+    hit = _get('prompt_cache_hit_tokens')
+    if hit is None:
+        details = _get('prompt_tokens_details')
+        if details is not None:
+            hit = getattr(details, 'cached_tokens', None)
+            if hit is None and isinstance(details, dict):
+                hit = details.get('cached_tokens')
+    hit = hit or 0
+
+    miss = _get('prompt_cache_miss_tokens')
     # 部分上游不单独给 miss，用 prompt - hit 反推
     if miss is None:
         miss = max(prompt_tokens - hit, 0)
@@ -1160,6 +1172,14 @@ def _log_usage(usage, model_name, msg_count):
     print(f"📊 [usage] {model_name} | 消息 {msg_count} 条")
     print(f"         输入 {prompt_tokens} tok（命中 {hit} / 未命中 {miss}，命中率 {ratio:.1f}%）"
           f" | 输出 {completion_tokens} | 合计 {total_tokens}")
+    # 调试用：把上游返回的 usage 原始字段全打出来。
+    # 不同厂商字段名不一样（DeepSeek 用 prompt_cache_hit_tokens，
+    # 其它家可能藏在 prompt_tokens_details.cached_tokens 里），
+    # 只读一个字段会误判成「没有缓存」。
+    try:
+        print(f"         [usage原文] {usage}")
+    except Exception:
+        pass
 
 
 def _clean_messages(raw):

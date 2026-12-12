@@ -1,0 +1,103 @@
+# GLM 的 cached_tokens 始终为 0，同一套代码在 DeepSeek 上能命中 45%
+
+## 问题
+
+我用同一个 OpenAI SDK 客户端接多家厂商，请求结构完全一致（system 固定 + history 只追加）。
+
+**DeepSeek 第二轮就命中了缓存，GLM 两个型号全程 `cached_tokens=0`，`cache_write_tokens` 始终是 `None`。**
+
+想确认：GLM 的 prompt cache 需要什么条件才生效？
+
+---
+
+## 环境
+
+- Windows 11 / Python 3.9.13 / `openai` SDK 2.48.0
+- GLM base_url：`https://open.bigmodel.cn/api/paas/v4`
+- DeepSeek base_url：`https://api.deepseek.com`
+- 请求参数：`stream=True`, `stream_options={"include_usage": True}`, `max_tokens=4000`, `temperature=1.0`
+
+---
+
+## 对照数据
+
+同一台机器、同一个服务进程、同一套代码、同一个时间窗口（**两轮间隔 3 秒**）：
+
+| 模型 | 轮次 | prompt_tokens | cached_tokens | cache_write_tokens | reasoning_tokens |
+|---|---|---|---|---|---|
+| `glm-5.3-flash` | 1 | 153 | **0** | `None` | 105 |
+| `glm-5.3-flash` | 2 | 269 | **0** | `None` | 77 |
+| `glm-5.4` | 1 | 152 | **0** | `None` | 68 |
+| `glm-5.4` | 2 | 255 | **0** | `None` | 214 |
+| `deepseek-flash` | 1 | 162 | 0 | `None` | 69 |
+| `deepseek-flash` | 2 | 285 | **128** ✅ | `None` | 61 |
+
+**唯一的变量是 `base_url` 和 `model` 名。代码、请求结构、时间间隔完全一样。**
+
+DeepSeek 第二轮的命中率：`128 / 285 = 44.9%`
+
+---
+
+## 请求结构
+
+第二轮实际发出去的 `messages`（第一轮的问答原样保留，后面追加新的 user）：
+
+```json
+{
+    "model": "glm-5.4",
+    "messages": [
+        {"role": "system", "content": "你是智谱 GLM (glm-5.4)，由智谱 AI 开发。请使用标准的 Markdown 格式回答。\n\n【系统信息】今天是 2026年12月12日（星期六）。\n你的训练数据可能早于这个日期。当你的记忆与所给资料、搜索结果的日期冲突时，一律以这条系统时间为准，不要把新信息误判为「未来的假消息」。"},
+        {"role": "user", "content": "<第一轮问题>"},
+        {"role": "assistant", "content": "<第一轮回答>"},
+        {"role": "user", "content": "<第二轮问题>"}
+    ],
+    "max_tokens": 4000,
+    "temperature": 1.0,
+    "stream": true,
+    "stream_options": {"include_usage": true}
+}
+```
+
+**`system` prompt 在整个会话里一个字节都不变，日期只精确到「日」（不是分钟），避免前缀频繁失效。**
+
+---
+
+## 我的三个疑问
+
+### 1. `cache_write_tokens` 为什么是 `None`？
+
+如果缓存是自动的，第一轮就该把前缀写进缓存，`cache_write_tokens` 应该有值。
+
+现在是 `None`——**是不是意味着这批请求压根没走缓存路径？**
+
+### 2. GLM 是否支持「自动前缀缓存」？
+
+- **DeepSeek**：不用调任何接口，前缀相同就自动命中
+- **Kimi K3**：官方文档说明自动开启前缀缓存
+
+**GLM 是同样的行为吗？还是需要显式创建？**
+
+### 3. 有没有最小长度门槛？
+
+我测试的 `prompt_tokens` 只有 152~285。**会不会是「前缀太短所以不缓存」？** 如果是，门槛是多少？
+
+---
+
+## 我已经排除掉的可能
+
+| 排除项 | 怎么验证的 |
+|---|---|
+| `system` prompt 不一致 | 两轮用 sha256 对比，完全相同 |
+| `history` 被改写 | 代码是 `list.append()`，从不修改已发送的条目 |
+| 时间戳导致前缀变化 | 已从「精确到分钟」改成「只保留日期」 |
+| 间隔太久缓存过期 | 两轮间隔 3 秒，远小于任何合理 TTL |
+| 思考 token 干扰 | DeepSeek 第二轮同样有 `reasoning_tokens=61`，仍然命中 128 tok |
+| 我的代码只认 DeepSeek 的字段 | **已修正**，现在同时读 `prompt_cache_hit_tokens` 和 `prompt_tokens_details.cached_tokens` |
+
+---
+
+## 补充
+
+这个项目是我本地写的多模型客户端，代码在 <https://github.com/randonate/ai-client>
+
+**如果 GLM 的缓存行为就是和 DeepSeek 不一样**（比如需要显式创建、或者 flash 档不支持），**那我就把文档改对，不再报这个问题。**

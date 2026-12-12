@@ -44,13 +44,25 @@ pip install -r requirements.txt
 
 环境：Python 3.9+ / Windows（DPAPI 加密仅 Windows 可用）
 
-### 2. 配环境变量
+### 2. 配环境变量（可选）
 
-联网搜索用 [Tavily](https://tavily.com)（免费额度 1000 次/月）。不配也能跑，只是搜索功能不可用。
+**联网搜索**需要 [Tavily](https://tavily.com) 的 API Key。不配也能正常运行，只是不会联网。
+
+**怎么拿 Key：**
+
+1. 打开 <https://tavily.com> 注册（免费，不用信用卡）
+2. 控制台首页能看到 API Key，格式是 `tvly-xxxxxxxxxxxx`
+3. 免费额度 1000 次/月，超出后当月降级到按量计费
+
+**怎么配：**
 
 ```powershell
 setx TAVILY_API_KEY "tvly-你的key"
 ```
+
+> `setx` 写入的是用户级环境变量，**配完必须关掉终端重开**，否则当前窗口读不到。
+
+**没配会怎样：** 控制台打印一行 `未配置 TAVILY_API_KEY，跳过搜索`，然后照常回答，只是不联网。前端不会有任何报错——这是有意的，搜索是增强功能，不该因为它挂了就让整个聊天失败。
 
 ### 3. 启动
 
