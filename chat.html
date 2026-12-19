@@ -623,6 +623,57 @@
         .preview-modal.hidden {
             display: none;
         }
+
+        /* ===== Tavily 额度用尽提示弹窗（毛玻璃，仿 .preview-modal 风格） ===== */
+        .quota-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: rgba(0, 0, 0, 0.55);
+            z-index: 10001;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+        }
+        .quota-modal.hidden { display: none; }
+        .quota-modal .quota-card {
+            max-width: 420px;
+            padding: 28px 32px;
+            border-radius: 14px;
+            background: #1e1e1e;
+            border: 1px solid #444;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);
+            text-align: center;
+            color: #eee;
+            font-size: 15px;
+            line-height: 1.7;
+        }
+        .quota-modal .quota-card .quota-icon { font-size: 34px; margin-bottom: 8px; }
+        .quota-modal .quota-card .quota-title {
+            font-weight: bold; color: #fff; margin-bottom: 6px; font-size: 16px;
+        }
+        .quota-modal .quota-card .quota-sub { color: #aaa; font-size: 13px; }
+        .quota-modal .quota-card button {
+            margin-top: 18px; padding: 8px 28px; border-radius: 8px;
+            border: 1px solid #555; background: #2b2b2b; color: #eee;
+            cursor: pointer; font-size: 14px;
+        }
+        .quota-modal .quota-card button:hover { background: #3a3a3a; }
+
+        /* ===== 侧边栏左下角：额度耗尽的小红字提示 ===== */
+        #quota-hint {
+            display: none;
+            font-size: 12px;
+            color: #ff5252;
+            padding: 4px 10px 0;
+            white-space: normal;
+            word-break: break-word;
+        }
+        #quota-hint.show { display: block; }
         /* 核心隐藏类 */
         
         .preview-content {
@@ -687,6 +738,8 @@
 
         <!-- 底部：当前用户，点一下展开「切换账户 / 删除账户」 -->
         <div class="sidebar-footer">
+            <!-- Tavily 额度耗尽后的动态小红字：N 天后额度重置（初始隐藏） -->
+            <div id="quota-hint"></div>
             <div id="current-user">
                 <img src="user_logo.png" alt="" id="user-logo">
                 <span class="name" id="current-user-name">加载中...</span>
@@ -725,8 +778,18 @@
         </div>
     </div>
 
+    <!-- Tavily 额度耗尽提示弹窗（毛玻璃，初始隐藏） -->
+    <div id="quota-modal" class="quota-modal hidden">
+        <div class="quota-card">
+            <div class="quota-icon">⚠️</div>
+            <div class="quota-title">Tavily 额度已用尽</div>
+            <div class="quota-sub" id="quota-modal-sub">已切换为 DeepSeek 官方搜索。</div>
+            <button id="quota-close-btn">知道了</button>
+        </div>
+    </div>
+
     <script src="chat_markdown.js?v=2"></script>
-    <script src="chat.js?v=673"></script>
+    <script src="chat.js?v=674"></script>
 </body>
 
 </html>

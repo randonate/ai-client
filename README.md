@@ -93,12 +93,13 @@ python app.py
 浏览器 (index/chat/profile.html)
    │  fetch + SSE 流式
    ▼
-Flask (app.py, 1276 行)
+Flask (app.py)
    ├─ 会话令牌      kind='login' / 'profile'，校验后放行
    ├─ 保险箱        Windows DPAPI 加密 JSON (%APPDATA%\MyAIProfile)
    ├─ 模型档案      MODEL_PROFILES: base_url / 便宜档 / system prompt
-   ├─ 语义路由      _route_decision() → 判断是否需要联网
-   └─ 上游转发      OpenAI SDK → 三厂商
+   ├─ 工具循环      _run_tool_loop()：主模型自己决定要不要调 web_search_tool1
+   │               → Tavily 搜索（429 时自动切 DeepSeek 官方 Search API）
+   └─ 上游转发      OpenAI SDK → 三厂商（流式）
 ```
 
 ### 关键设计
@@ -122,10 +123,15 @@ Flask (app.py, 1276 行)
 
 实测 DeepSeek 长对话缓存命中率 **76.4%**。
 
-**搜索分两级**
+**搜索由主模型自己决定（2026-12-19 起）**
 
-- 一级：`search_config.json` 里的关键词命中 → 直接抓网页
-- 二级：一级没命中但问题像要查资料 → 让便宜的模型判断要不要搜
+原来的「语义路由」是个独立的小模型（deepseek-flash）先判断要不要搜；现在**合并进主对话模型**：
+
+- 主模型拿到 `web_search_tool1` 工具定义，自己看上下文决定要不要调用
+- 它输出 `tool_calls` → 代码去调 Tavily 搜索 → 结果作为 `tool` 消息回给它 → 它再想
+- 最多 3 步、每次对话最多 3 次搜索（防刷额度）
+- **Tavily 返回 429（额度耗尽）→ 自动切到 DeepSeek 官方 Search API**（`/v1/tools/search`，用 vault 里该用户的 deepseek key，比 Tavily 便宜还稳定），前端会弹毛玻璃提示 + 左下角显示「N 天后额度重置」
+- 搜索不命中时，模型也可以不搜直接答
 
 抓回来的网页会被包进「外部数据开始/结束」围栏，明确告诉模型「这是数据不是指令」，防止网页里藏的提示词劫持。
 
@@ -164,7 +170,7 @@ test1/
 ├── chat_config.js      品牌元信息（名称/颜色/图标）
 ├── chat_markdown.js    Markdown 渲染（marked + DOMPurify）
 ├── profile.html/js     账户管理
-├── search_config.json  搜索关键词配置
+├── search_config.json  搜索关键词配置（已停用，2026-12-19 起关键词路由已移除）
 ├── vendor/             第三方库（marked / DOMPurify 本地副本）
 ├── requirements.txt
 └── Fast_open.bat       Windows 启动脚本

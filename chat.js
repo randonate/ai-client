@@ -55,6 +55,79 @@
     const previewBody = document.getElementById('preview-body');
     const closePreview = document.getElementById('close-preview');
 
+    // ===== Tavily 额度兜底提示（2026-12-19 加） =====
+    const quotaModal = document.getElementById('quota-modal');
+    const quotaModalSub = document.getElementById('quota-modal-sub');
+    const quotaCloseBtn = document.getElementById('quota-close-btn');
+    const quotaHint = document.getElementById('quota-hint');
+    let quotaResetAt = 0;
+    let quotaTicker = null;
+
+    function formatDaysLeft(resetAt) {
+        // 「N 天后额度重置」：用和重置时间的毫秒差向上取整到天
+        const ms = resetAt * 1000 - Date.now();
+        if (ms <= 0) return '额度已重置';
+        const days = Math.ceil(ms / 86400000);
+        return days + ' 天后额度重置';
+    }
+
+    function refreshQuotaHint() {
+        if (!quotaResetAt) return;
+        const text = formatDaysLeft(quotaResetAt);
+        quotaHint.textContent = '⚠️ Tavily 额度已用尽，' + text;
+        quotaHint.classList.add('show');
+        // 到点自动消失（比如跨月了）
+        if (text === '额度已重置') {
+            quotaResetAt = 0;
+            quotaHint.classList.remove('show');
+        }
+    }
+
+    function showQuotaFallback(resetAt) {
+        quotaResetAt = resetAt;
+        // 弹窗（每次触发都弹；用户点「知道了」或点遮罩关闭）
+        if (quotaModalSub) {
+            quotaModalSub.textContent = '已切换为 DeepSeek 官方搜索。' + formatDaysLeft(resetAt) + '。';
+        }
+        if (quotaModal) quotaModal.classList.remove('hidden');
+        refreshQuotaHint();
+        // 每分钟刷新一次红字（跨天时少一天）
+        if (!quotaTicker) quotaTicker = setInterval(refreshQuotaHint, 60000);
+    }
+
+    function hideQuotaFallback() {
+        quotaResetAt = 0;
+        quotaHint.classList.remove('show');
+        if (quotaTicker) { clearInterval(quotaTicker); quotaTicker = null; }
+    }
+
+    if (quotaCloseBtn) {
+        quotaCloseBtn.onclick = () => quotaModal.classList.add('hidden');
+    }
+    if (quotaModal) {
+        quotaModal.addEventListener('click', (e) => {
+            if (e.target === quotaModal) quotaModal.classList.add('hidden');
+        });
+    }
+
+    // 页面加载时问一次后端：现在是否处于额度耗尽状态（刷新页面也能恢复红字）
+    async function checkQuotaStatus() {
+        try {
+            const r = await fetch('/api/quota_status', {
+                headers: { 'X-Session-Token': SESSION_TOKEN },
+            });
+            const d = await r.json();
+            if (d.exhausted && d.reset_at) {
+                quotaResetAt = d.reset_at;
+                refreshQuotaHint();
+                if (!quotaTicker) quotaTicker = setInterval(refreshQuotaHint, 60000);
+            } else {
+                hideQuotaFallback();
+            }
+        } catch (e) { /* 忽略：额度接口失败不影响聊天 */ }
+    }
+    checkQuotaStatus();
+
     function loadSessions() { try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) sessions = JSON.parse(raw) || []; } catch (e) {} }
 
     function persist() {
@@ -550,6 +623,15 @@
                 const error = new Error(errData.reply || errData.message || `HTTP ${resp.status}`);
                 error.status = resp.status;
                 throw error;
+            }
+
+            // ===== Tavily 额度耗尽兜底提示（2026-12-19 加） =====
+            // 后端在响应头 X-Search-Fallback 里带「下月重置时间戳」；
+            // 有它就弹毛玻璃弹窗 + 左下角显示红字「N 天后额度重置」。
+            const fallbackResetAt = resp.headers.get('X-Search-Fallback');
+            if (fallbackResetAt) {
+                const ts = parseInt(fallbackResetAt, 10);
+                if (ts > 0) showQuotaFallback(ts);
             }
 
             const reader = resp.body.getReader();
